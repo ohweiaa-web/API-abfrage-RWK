@@ -547,6 +547,17 @@ Beispiel aus Durchgang 10:
 
 Die Benutzeroberfläche bietet eine Auswahl für alle fünf Klassen. Sie versucht, die aktuelle Mannschaftstabelle direkt von der HTML-Liste zu laden. Wenn externe Seitenzugriffe durch die Browserumgebung oder CORS blockiert werden, zeigt die Seite einen dokumentierten Stand der zuletzt geprüften Tabelle als Fallback an.
 
+Die HTML-Seite bietet zusätzlich folgende Auswahlmöglichkeiten:
+
+- Liga: Erwachsene oder Schüler
+- Jahr: entsprechend der ausgewählten Liga
+- Klasse: Klassen der ausgewählten Liga
+- Ansicht: Mannschaftstabelle oder Einzelschützen
+
+Einzelschützen werden über `singleturnresults/806/<DISZIPLINNUMMER>/<GRUPPE>/<DISZIPLIN_ID>/<KLASSE>/10` geladen.
+
+Die Seite zeigt pro Gruppe höchstens die fünf Einzelschützen mit dem höchsten Ergebnis. Der API-Key wird nicht abgefragt oder in der Oberfläche eingegeben. Für lokale Konfigurationen kann `config.js` aus `config.example.js` erzeugt werden. Die Datei `config.js` ist in `.gitignore` ausgeschlossen und darf keinen API-Key ins Repository übernehmen.
+
 ## Schülerliga
 
 Die Schülerliga ist eine eigene Struktur unter einer eigenen Gruppe. Sie darf nicht mit den Erwachsenenklassen derselben Jahresgruppe vermischt werden.
