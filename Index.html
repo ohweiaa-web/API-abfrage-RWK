@@ -1,1 +1,136 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RWK Schützensuche</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    max-width: 900px;
+    margin: 30px auto;
+    padding: 15px;
+}
+input {
+    padding: 12px;
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 15px;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+th, td {
+    border: 1px solid #ddd;
+    padding: 8px;
+    text-align: left;
+}
+th {
+    background: #eee;
+}
+</style>
+</head>
+<body>
 
+<h1>RWK Schützensuche</h1>
+
+<p>Schützen nach Name, Verein oder Mitgliedsnummer suchen.</p>
+
+<input
+    type="search"
+    id="suche"
+    placeholder="Schützen suchen..."
+    oninput="filtern()"
+>
+
+<p id="status">Lade Ergebnisse...</p>
+
+<table>
+<thead>
+<tr>
+<th>Platz</th>
+<th>Name</th>
+<th>Verein</th>
+<th>Ringe</th>
+<th>Bogenart</th>
+</tr>
+</thead>
+<tbody id="ergebnisse"></tbody>
+</table>
+
+<script>
+const API =
+"https://www.rwk-onlinemelder.de/api/v1/public/singleturnresults/806/62/107/18/83/10";
+
+let schuetzen = [];
+
+async function laden() {
+    try {
+        const response = await fetch(API);
+
+        if (!response.ok) {
+            throw new Error("HTTP " + response.status);
+        }
+
+        const json = await response.json();
+
+        if (!Array.isArray(json.data)) {
+            throw new Error("Ungültiges Datenformat");
+        }
+
+        schuetzen = json.data;
+        document.getElementById("status").textContent =
+            schuetzen.length + " Schützen geladen";
+
+        filtern();
+
+    } catch (error) {
+        document.getElementById("status").textContent =
+            "API konnte nicht geladen werden: " + error.message;
+    }
+}
+
+function filtern() {
+    const suchtext =
+        document.getElementById("suche").value.toLowerCase();
+
+    const gefiltert = schuetzen.filter(s => {
+        const text = [
+            s.firstName,
+            s.lastName,
+            s.team,
+            s.memNumber,
+            s.infoText
+        ].join(" ").toLowerCase();
+
+        return text.includes(suchtext);
+    });
+
+    const tbody = document.getElementById("ergebnisse");
+    tbody.replaceChildren();
+
+    gefiltert.forEach(s => {
+        const tr = document.createElement("tr");
+
+        [
+            s.rank,
+            s.firstName + " " + s.lastName,
+            s.team,
+            s.score,
+            s.infoText
+        ].forEach(wert => {
+            const td = document.createElement("td");
+            td.textContent = wert ?? "";
+            tr.appendChild(td);
+        });
+
+        tbody.appendChild(tr);
+    });
+}
+
+laden();
+</script>
+
+</body>
+</html>
