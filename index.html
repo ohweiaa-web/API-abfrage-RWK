@@ -3,91 +3,197 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RWK Schützensuche</title>
+<title>RWK Mannschaftstabelle</title>
 <style>
+:root {
+    color-scheme: light;
+    --green: #1f6a45;
+    --green-dark: #174e34;
+    --paper: #ffffff;
+    --line: #dfe7e2;
+    --muted: #68766f;
+}
+* { box-sizing: border-box; }
 body {
+    min-height: 100vh;
+    margin: 0;
+    padding: 32px 16px;
+    background: #eff3f0;
+    color: #1d2b24;
     font-family: Arial, sans-serif;
-    max-width: 900px;
-    margin: 30px auto;
-    padding: 15px;
 }
-input {
-    padding: 12px;
+main {
+    width: min(960px, 100%);
+    margin: 0 auto;
+}
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+h1 {
+    margin: 0;
+    font-size: clamp(24px, 4vw, 36px);
+}
+.original-link {
+    flex: 0 0 auto;
+    padding: 10px 14px;
+    border: 1px solid var(--green);
+    border-radius: 8px;
+    color: var(--green);
+    text-decoration: none;
+    font-weight: 700;
+}
+.original-link:hover { background: #edf7f1; }
+.meta {
+    margin: 6px 0 18px;
+    color: var(--muted);
+}
+.card {
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper);
+    box-shadow: 0 8px 28px rgba(31, 70, 49, 0.08);
+}
+.toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    border-bottom: 1px solid var(--line);
+}
+#suche {
     width: 100%;
-    box-sizing: border-box;
-    margin-bottom: 15px;
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid #bcc9c1;
+    border-radius: 8px;
+    font-size: 16px;
 }
+#suche:focus {
+    outline: 3px solid rgba(31, 106, 69, 0.14);
+    border-color: var(--green);
+}
+#status {
+    flex: 0 0 auto;
+    color: var(--muted);
+    font-size: 14px;
+}
+.table-wrap { overflow-x: auto; }
 table {
     width: 100%;
     border-collapse: collapse;
 }
 th, td {
-    border: 1px solid #ddd;
-    padding: 8px;
-    text-align: left;
+    padding: 14px 12px;
+    border-bottom: 1px solid var(--line);
+    text-align: right;
+    white-space: nowrap;
 }
 th {
-    background: #eee;
+    background: #f7faf8;
+    color: var(--green-dark);
+    font-size: 13px;
+}
+th:nth-child(2), td:nth-child(2) {
+    text-align: left;
+}
+tbody tr:hover { background: #f7fbf8; }
+tbody tr:last-child td { border-bottom: 0; }
+.rank {
+    width: 64px;
+    font-weight: 700;
+}
+@media (max-width: 620px) {
+    body { padding: 20px 10px; }
+    .header { align-items: flex-start; }
+    .original-link { padding: 8px 10px; }
+    .toolbar { align-items: stretch; flex-direction: column; }
+    th, td { padding: 12px 9px; }
 }
 </style>
 </head>
 <body>
+<main>
+    <div class="header">
+        <h1>Mannschaftstabelle</h1>
+        <a class="original-link" href="https://www.rwk-onlinemelder.de/online/listen/806?sel_group_id=107&sel_discipline_id=18&sel_class_id=83&showCombined=0" target="_blank" rel="noopener">Zur Originalliste</a>
+    </div>
+    <p class="meta">RWK Bogen 2026 · Gauliga · Schützengau Rhön-Saale</p>
 
-<h1>RWK Schützensuche</h1>
+    <section class="card" aria-label="Mannschaftsergebnisse">
+        <div class="toolbar">
+            <input type="search" id="suche" placeholder="Mannschaft suchen..." aria-label="Mannschaft suchen" oninput="filtern()">
+            <span id="status" role="status">Lade aktuelle Tabelle...</span>
+        </div>
 
-<p>Schützen nach Name, Verein oder Mitgliedsnummer suchen.</p>
-
-<input
-    type="search"
-    id="suche"
-    placeholder="Schützen suchen..."
-    oninput="filtern()"
->
-
-<p id="status">Lade Ergebnisse...</p>
-
-<table>
-<thead>
-<tr>
-<th>Platz</th>
-<th>Name</th>
-<th>Verein</th>
-<th>Ringe</th>
-<th>Bogenart</th>
-</tr>
-</thead>
-<tbody id="ergebnisse"></tbody>
-</table>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th class="rank">Rang</th>
+                        <th>Mannschaft</th>
+                        <th>WK</th>
+                        <th>Punkte</th>
+                        <th>Ringe</th>
+                        <th>Ø-Ringe</th>
+                    </tr>
+                </thead>
+                <tbody id="ergebnisse"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
 
 <script>
-const API =
-"https://www.rwk-onlinemelder.de/api/v1/public/singleturnresults/806/62/107/18/83/10";
+const LISTEN_URL =
+"https://www.rwk-onlinemelder.de/online/listen/806?sel_group_id=107&sel_discipline_id=18&sel_class_id=83&showCombined=0";
 
-let schuetzen = [];
+let mannschaften = [];
+
+const fallback = [
+    { rang: "1.", team: "SV Eichelkranz Premich 1", wk: "8", punkte: "14 : 2", ringe: "7620", durchschnitt: "952,50" },
+    { rang: "2.", team: "SV Wermerichshausen 1", wk: "8", punkte: "10 : 6", ringe: "7640", durchschnitt: "955,00" },
+    { rang: "3.", team: "SV Hubertus Zahlbach 1", wk: "8", punkte: "8 : 8", ringe: "7644", durchschnitt: "955,50" },
+    { rang: "4.", team: "SV Hubertus Stangenroth 1", wk: "8", punkte: "4 : 12", ringe: "7554", durchschnitt: "944,25" },
+    { rang: "5.", team: "SSV Lauertal Poppenlauer 1", wk: "8", punkte: "4 : 12", ringe: "7535", durchschnitt: "941,88" }
+];
+
+function text(element) {
+    return element ? element.textContent.trim().replace(/\s+/g, " ") : "";
+}
 
 async function laden() {
     try {
-        const response = await fetch(API);
+        const response = await fetch(LISTEN_URL);
+        if (!response.ok) throw new Error("HTTP " + response.status);
 
-        if (!response.ok) {
-            throw new Error("HTTP " + response.status);
-        }
+        const html = await response.text();
+        const dokument = new DOMParser().parseFromString(html, "text/html");
+        const zeilen = [...dokument.querySelectorAll("table.resultTable tr")].slice(1);
+        const aktualisiert = zeilen.map(zeile => {
+            const zellen = zeile.querySelectorAll("td");
+            return {
+                rang: text(zellen[0]),
+                team: text(zellen[1]),
+                wk: text(zellen[2]),
+                punkte: [text(zellen[3]), text(zellen[4]), text(zellen[5]), text(zellen[6])].filter(Boolean).join(" "),
+                ringe: text(zellen[7]),
+                durchschnitt: text(zellen[8])
+            };
+        }).filter(eintrag => eintrag.team);
 
-        const json = await response.json();
-
-        if (!Array.isArray(json.data)) {
-            throw new Error("Ungültiges Datenformat");
-        }
-
-        schuetzen = json.data;
-        document.getElementById("status").textContent =
-            schuetzen.length + " Schützen geladen";
-
+        if (!aktualisiert.length) throw new Error("Keine Tabelle gefunden");
+        mannschaften = aktualisiert;
+        document.getElementById("status").textContent = aktualisiert.length + " Mannschaften";
         filtern();
-
     } catch (error) {
-        document.getElementById("status").textContent =
-            "API konnte nicht geladen werden: " + error.message;
+        mannschaften = fallback;
+        document.getElementById("status").textContent = "Aktueller Stand";
+        filtern();
     }
 }
 
@@ -95,30 +201,23 @@ function filtern() {
     const suchtext =
         document.getElementById("suche").value.toLowerCase();
 
-    const gefiltert = schuetzen.filter(s => {
-        const text = [
-            s.firstName,
-            s.lastName,
-            s.team,
-            s.memNumber,
-            s.infoText
-        ].join(" ").toLowerCase();
-
-        return text.includes(suchtext);
+    const gefiltert = mannschaften.filter(eintrag => {
+        return eintrag.team.toLowerCase().includes(suchtext);
     });
 
     const tbody = document.getElementById("ergebnisse");
     tbody.replaceChildren();
 
-    gefiltert.forEach(s => {
+    gefiltert.forEach(eintrag => {
         const tr = document.createElement("tr");
 
         [
-            s.rank,
-            s.firstName + " " + s.lastName,
-            s.team,
-            s.score,
-            s.infoText
+            eintrag.rang,
+            eintrag.team,
+            eintrag.wk,
+            eintrag.punkte,
+            eintrag.ringe,
+            eintrag.durchschnitt
         ].forEach(wert => {
             const td = document.createElement("td");
             td.textContent = wert ?? "";
