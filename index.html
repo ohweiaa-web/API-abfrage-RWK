@@ -65,13 +65,22 @@ h1 {
     padding: 16px;
     border-bottom: 1px solid var(--line);
 }
+#suche,
+#klasse {
+    height: 44px;
+    border: 1px solid #bcc9c1;
+    border-radius: 8px;
+    background: #fff;
+    font-size: 16px;
+}
+#klasse {
+    flex: 0 0 180px;
+    padding: 0 38px 0 12px;
+}
 #suche {
     width: 100%;
     min-width: 0;
     padding: 12px 14px;
-    border: 1px solid #bcc9c1;
-    border-radius: 8px;
-    font-size: 16px;
 }
 #suche:focus {
     outline: 3px solid rgba(31, 106, 69, 0.14);
@@ -112,6 +121,7 @@ tbody tr:last-child td { border-bottom: 0; }
     .header { align-items: flex-start; }
     .original-link { padding: 8px 10px; }
     .toolbar { align-items: stretch; flex-direction: column; }
+    #klasse { flex: none; width: 100%; }
     th, td { padding: 12px 9px; }
 }
 </style>
@@ -120,12 +130,19 @@ tbody tr:last-child td { border-bottom: 0; }
 <main>
     <div class="header">
         <h1>Mannschaftstabelle</h1>
-        <a class="original-link" href="https://www.rwk-onlinemelder.de/online/listen/806?sel_group_id=107&sel_discipline_id=18&sel_class_id=83&showCombined=0" target="_blank" rel="noopener">Zur Originalliste</a>
+        <a id="originallink" class="original-link" href="https://www.rwk-onlinemelder.de/online/listen/806?sel_group_id=107&sel_discipline_id=18&sel_class_id=83&showCombined=0" target="_blank" rel="noopener">Zur Originalliste</a>
     </div>
-    <p class="meta">RWK Bogen 2026 · Gauliga · Schützengau Rhön-Saale</p>
+    <p id="meta" class="meta">RWK Bogen 2026 · Gauliga · Schützengau Rhön-Saale</p>
 
     <section class="card" aria-label="Mannschaftsergebnisse">
         <div class="toolbar">
+            <select id="klasse" aria-label="Klasse auswählen" onchange="klasseWechseln()">
+                <option value="83" selected>Gauliga</option>
+                <option value="84">A-Klasse</option>
+                <option value="103">B-Klasse</option>
+                <option value="85">C-Klasse</option>
+                <option value="86">D-Klasse</option>
+            </select>
             <input type="search" id="suche" placeholder="Mannschaft suchen..." aria-label="Mannschaft suchen" oninput="filtern()">
             <span id="status" role="status">Lade aktuelle Tabelle...</span>
         </div>
@@ -149,26 +166,66 @@ tbody tr:last-child td { border-bottom: 0; }
 </main>
 
 <script>
-const LISTEN_URL =
-"https://www.rwk-onlinemelder.de/online/listen/806?sel_group_id=107&sel_discipline_id=18&sel_class_id=83&showCombined=0";
-
 let mannschaften = [];
 
-const fallback = [
-    { rang: "1.", team: "SV Eichelkranz Premich 1", wk: "8", punkte: "14 : 2", ringe: "7620", durchschnitt: "952,50" },
-    { rang: "2.", team: "SV Wermerichshausen 1", wk: "8", punkte: "10 : 6", ringe: "7640", durchschnitt: "955,00" },
-    { rang: "3.", team: "SV Hubertus Zahlbach 1", wk: "8", punkte: "8 : 8", ringe: "7644", durchschnitt: "955,50" },
-    { rang: "4.", team: "SV Hubertus Stangenroth 1", wk: "8", punkte: "4 : 12", ringe: "7554", durchschnitt: "944,25" },
-    { rang: "5.", team: "SSV Lauertal Poppenlauer 1", wk: "8", punkte: "4 : 12", ringe: "7535", durchschnitt: "941,88" }
-];
+const klassen = {
+    "83": { name: "Gauliga", fallback: [
+        { rang: "1.", team: "SV Eichelkranz Premich 1", wk: "8", punkte: "14 : 2", ringe: "7620", durchschnitt: "952,50" },
+        { rang: "2.", team: "SV Wermerichshausen 1", wk: "8", punkte: "10 : 6", ringe: "7640", durchschnitt: "955,00" },
+        { rang: "3.", team: "SV Hubertus Zahlbach 1", wk: "8", punkte: "8 : 8", ringe: "7644", durchschnitt: "955,50" },
+        { rang: "4.", team: "SV Hubertus Stangenroth 1", wk: "8", punkte: "4 : 12", ringe: "7554", durchschnitt: "944,25" },
+        { rang: "5.", team: "SSV Lauertal Poppenlauer 1", wk: "8", punkte: "4 : 12", ringe: "7535", durchschnitt: "941,88" }
+    ]},
+    "84": { name: "A-Klasse", fallback: [
+        { rang: "1.", team: "SSV 1911 Nüdlingen 1", wk: "8", punkte: "14 : 2", ringe: "7567", durchschnitt: "945,88" },
+        { rang: "2.", team: "Bgl. SV Elfershausen 1", wk: "8", punkte: "10 : 6", ringe: "7377", durchschnitt: "922,13" },
+        { rang: "3.", team: "SSV Lauertal Poppenlauer 2", wk: "8", punkte: "8 : 8", ringe: "7256", durchschnitt: "907,00" },
+        { rang: "4.", team: "SG Maßbach e.V. 1", wk: "8", punkte: "4 : 12", ringe: "7032", durchschnitt: "879,00" },
+        { rang: "5.", team: "SV Wermerichshausen 2", wk: "8", punkte: "4 : 12", ringe: "7014", durchschnitt: "876,75" }
+    ]},
+    "103": { name: "B-Klasse", fallback: [
+        { rang: "1.", team: "SV Hubertus Stangenroth 2", wk: "8", punkte: "14 : 2", ringe: "7129", durchschnitt: "891,13" },
+        { rang: "2.", team: "SV Almrausch Neuwirtshaus 1", wk: "8", punkte: "12 : 4", ringe: "7060", durchschnitt: "882,50" },
+        { rang: "3.", team: "SV Hubertus Eltingshausen 1", wk: "8", punkte: "8 : 8", ringe: "6801", durchschnitt: "850,13" },
+        { rang: "4.", team: "SG 1962 Poppenroth 1", wk: "8", punkte: "6 : 10", ringe: "6899", durchschnitt: "862,38" },
+        { rang: "5.", team: "SV Wermerichshausen 3", wk: "8", punkte: "0 : 16", ringe: "6263", durchschnitt: "782,88" }
+    ]},
+    "85": { name: "C-Klasse", fallback: [
+        { rang: "1.", team: "SV Hubertus Zahlbach 2", wk: "8", punkte: "16 : 0", ringe: "7581", durchschnitt: "947,63" },
+        { rang: "2.", team: "SG Geroda 1", wk: "8", punkte: "12 : 4", ringe: "7197", durchschnitt: "899,63" },
+        { rang: "3.", team: "SV Bavaria Thulba 1", wk: "8", punkte: "6 : 10", ringe: "7077", durchschnitt: "884,63" },
+        { rang: "4.", team: "SSV 1911 Nüdlingen 2", wk: "8", punkte: "4 : 12", ringe: "6744", durchschnitt: "843,00" },
+        { rang: "5.", team: "SG Oberleichtersbach 1", wk: "8", punkte: "2 : 14", ringe: "6389", durchschnitt: "798,63" }
+    ]},
+    "86": { name: "D-Klasse", fallback: [
+        { rang: "1.", team: "SV Edelweiß Reiterswiesen 1", wk: "10", punkte: "18 : 2", ringe: "8449", durchschnitt: "844,90" },
+        { rang: "2.", team: "SV Hubertus Stangenroth 3", wk: "10", punkte: "14 : 6", ringe: "8016", durchschnitt: "801,60" },
+        { rang: "3.", team: "SV Hubertus Eltingshausen 2", wk: "10", punkte: "10 : 10", ringe: "7819", durchschnitt: "781,90" },
+        { rang: "4.", team: "SV Hubertus Stangenroth 4", wk: "10", punkte: "10 : 10", ringe: "7800", durchschnitt: "780,00" },
+        { rang: "5.", team: "SG Maßbach e.V. 2", wk: "10", punkte: "6 : 14", ringe: "8078", durchschnitt: "807,80" },
+        { rang: "6.", team: "SV Bavaria Thulba 2", wk: "10", punkte: "2 : 18", ringe: "6663", durchschnitt: "666,30" }
+    ]}
+};
 
 function text(element) {
     return element ? element.textContent.trim().replace(/\s+/g, " ") : "";
 }
 
 async function laden() {
+    const klasseId = document.getElementById("klasse").value;
+    const klasse = klassen[klasseId];
+    const listenUrl =
+        "https://www.rwk-onlinemelder.de/online/listen/806?sel_group_id=107&sel_discipline_id=18&sel_class_id=" +
+        klasseId + "&showCombined=0";
+
+    document.getElementById("originallink").href = listenUrl;
+    document.getElementById("meta").textContent =
+        "RWK Bogen 2026 · " + klasse.name + " · Schützengau Rhön-Saale";
+    document.title = "RWK " + klasse.name;
+    document.getElementById("status").textContent = "Lade aktuelle Tabelle...";
+
     try {
-        const response = await fetch(LISTEN_URL);
+        const response = await fetch(listenUrl);
         if (!response.ok) throw new Error("HTTP " + response.status);
 
         const html = await response.text();
@@ -191,10 +248,15 @@ async function laden() {
         document.getElementById("status").textContent = aktualisiert.length + " Mannschaften";
         filtern();
     } catch (error) {
-        mannschaften = fallback;
+        mannschaften = klasse.fallback;
         document.getElementById("status").textContent = "Aktueller Stand";
         filtern();
     }
+}
+
+function klasseWechseln() {
+    document.getElementById("suche").value = "";
+    laden();
 }
 
 function filtern() {
