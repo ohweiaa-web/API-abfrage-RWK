@@ -47,6 +47,13 @@ h1 {
     font-weight: 700;
 }
 .original-link:hover { background: #edf7f1; }
+.header-actions {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+}
 .meta {
     margin: 6px 0 18px;
     color: var(--muted);
@@ -69,7 +76,7 @@ h1 {
 #klasse,
 #jahr,
 #liga,
-#ansicht {
+#details {
     height: 44px;
     border: 1px solid #bcc9c1;
     border-radius: 8px;
@@ -79,7 +86,7 @@ h1 {
 #klasse,
 #jahr,
 #liga,
-#ansicht {
+.details-option {
     flex: 0 0 180px;
     padding: 0 38px 0 12px;
 }
@@ -118,6 +125,57 @@ th:nth-child(2), td:nth-child(2) {
 }
 tbody tr:hover { background: #f7fbf8; }
 tbody tr:last-child td { border-bottom: 0; }
+.abweichung {
+    color: #a61b1b;
+    font-weight: 700;
+    background: #fff1f1;
+}
+.regelok {
+    color: #1f6a45;
+}
+.regelproblem {
+    color: #a61b1b;
+    font-weight: 700;
+    background: #fff1f1;
+}
+.regelhinweis {
+    color: #8a5a00;
+    font-weight: 700;
+    background: #fff8dc;
+}
+.legende {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 13px;
+}
+.legende-punkt {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 5px;
+    border-radius: 50%;
+}
+.legende-punkt.ok { background: #1f6a45; }
+.legende-punkt.hinweis { background: #d48b00; }
+.legende-punkt.problem { background: #a61b1b; }
+.details-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    flex: 0 0 auto;
+    color: var(--green-dark);
+    white-space: nowrap;
+}
+.details-option input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+}
 .rank {
     width: 64px;
     font-weight: 700;
@@ -130,7 +188,6 @@ tbody tr:last-child td { border-bottom: 0; }
     #klasse,
     #jahr,
     #liga,
-    #ansicht { flex: none; width: 100%; }
     th, td { padding: 12px 9px; }
 }
 </style>
@@ -139,9 +196,17 @@ tbody tr:last-child td { border-bottom: 0; }
 <main>
     <div class="header">
         <h1 id="seitentitel">RWK-Ergebnisse</h1>
-        <a id="originallink" class="original-link" href="https://www.rwk-onlinemelder.de/online/listen/806?sel_group_id=107&sel_discipline_id=18&sel_class_id=83&showCombined=0" target="_blank" rel="noopener">Zur Originalliste</a>
+        <div class="header-actions">
+            <a class="original-link" href="./bericht.html">Pressebericht</a>
+            <a id="originallink" class="original-link" href="https://www.rwk-onlinemelder.de/online/listen/806?sel_group_id=107&sel_discipline_id=18&sel_class_id=83&showCombined=0" target="_blank" rel="noopener">Zur Originalliste</a>
+        </div>
     </div>
     <p id="meta" class="meta">RWK Bogen 2026 · Gauliga · Schützengau Rhön-Saale</p>
+    <div id="einzel-legende" class="legende" style="display:none">
+        <span><i class="legende-punkt ok"></i>Kontrolle ohne Auffälligkeit</span>
+        <span><i class="legende-punkt hinweis"></i>Hinweis oder Reserveabweichung</span>
+        <span><i class="legende-punkt problem"></i>Regelproblem oder Bogenwechsel</span>
+    </div>
 
     <section class="card" aria-label="RWK-Ergebnisse">
         <div class="toolbar">
@@ -156,16 +221,17 @@ tbody tr:last-child td { border-bottom: 0; }
                 <option value="2023">2023</option>
             </select>
             <select id="klasse" aria-label="Klasse auswählen" onchange="klasseWechseln()">
+                <option value="alle" selected>Alle Klassen</option>
                 <option value="83" selected>Gauliga</option>
                 <option value="84">A-Klasse</option>
                 <option value="103">B-Klasse</option>
                 <option value="85">C-Klasse</option>
                 <option value="86">D-Klasse</option>
             </select>
-            <select id="ansicht" aria-label="Ansicht auswählen" onchange="ansichtWechseln()">
-                <option value="mannschaft">Mannschaften</option>
-                <option value="einzel">Einzelschützen</option>
-            </select>
+            <label class="details-option" for="details">
+                <input type="checkbox" id="details" onchange="detailsWechseln()">
+                Details anzeigen
+            </label>
         </div>
         <div class="toolbar">
             <input type="search" id="suche" placeholder="Suchen..." aria-label="Ergebnisse durchsuchen" oninput="filtern()">
@@ -177,11 +243,15 @@ tbody tr:last-child td { border-bottom: 0; }
                 <thead>
                     <tr>
                         <th id="kopf-1" class="rank">Rang</th>
-                        <th id="kopf-2">Mannschaft</th>
-                        <th id="kopf-3">WK</th>
-                        <th id="kopf-4">Punkte</th>
-                        <th id="kopf-5">Ringe</th>
-                        <th id="kopf-6">Ø-Ringe</th>
+                        <th id="kopf-2">Name</th>
+                        <th id="kopf-3" style="display:none">Mitglied</th>
+                        <th id="kopf-4">Verein</th>
+                        <th id="kopf-5" style="display:none">Gesamtringe</th>
+                        <th id="kopf-6">Durchschnitt</th>
+                        <th id="kopf-7">WK</th>
+                        <th id="kopf-8">Geschossene Klasse(n)</th>
+                        <th id="kopf-9">Bogen (Anzahl)</th>
+                        <th id="kopf-10">Kontrolle</th>
                     </tr>
                 </thead>
                 <tbody id="ergebnisse"></tbody>
@@ -191,49 +261,12 @@ tbody tr:last-child td { border-bottom: 0; }
 </main>
 
 <script src="./config.js"></script>
+<script src="./rwk-daten.js"></script>
 <script>
-let mannschaften = [];
 let schuetzen = [];
-
-const ligaDaten = {
-    erwachsene: {
-        disciplineId: 18,
-        disciplineNumber: 62,
-        jahre: {
-            "2026": { groupId: 107, name: "RWK Bogen 2026" },
-            "2025": { groupId: 97, name: "RWK Bogen 2025" },
-            "2024": { groupId: 88, name: "RWK Bogen 2024" }
-        },
-        klassen: [
-            { id: "83", name: "Gauliga" },
-            { id: "84", name: "A-Klasse" },
-            { id: "103", name: "B-Klasse" },
-            { id: "85", name: "C-Klasse" },
-            { id: "86", name: "D-Klasse" }
-        ]
-    },
-    schueler: {
-        disciplineId: 21,
-        disciplineNumber: 62,
-        jahre: {
-            "2026": { groupId: 106, name: "RWK Bogen Schüler 2026" },
-            "2025": { groupId: 98, name: "RWK Bogen Schüler 2025" },
-            "2024": { groupId: 89, name: "RWK Bogen Schüler 2024" },
-            "2023": { groupId: 80, name: "RWK Bogen Schüler 2023" }
-        },
-        klassen: [
-            { id: "98", name: "Schüler-Liga" },
-            { id: "99", name: "Schüler A-Klasse 1" }
-        ]
-    }
-};
 
 function text(element) {
     return element ? element.textContent.trim().replace(/\s+/g, " ") : "";
-}
-
-function configurierterApiKey() {
-    return window.RWK_API_CONFIG?.apiKey?.trim() || "";
 }
 
 function aktuelleAuswahl() {
@@ -242,7 +275,9 @@ function aktuelleAuswahl() {
     const jahr = document.getElementById("jahr").value;
     const gruppe = liga.jahre[jahr];
     const klasseId = document.getElementById("klasse").value;
-    const klasse = liga.klassen.find(item => item.id === klasseId) || liga.klassen[0];
+    const klasse = klasseId === "alle"
+        ? { id: "alle", name: "Alle Klassen" }
+        : liga.klassen.find(item => item.id === klasseId) || liga.klassen[0];
     return { liga, jahr, gruppe, klasse };
 }
 
@@ -251,6 +286,10 @@ function setzeKlassenAuswahl() {
     const liga = ligaDaten[ligaKey];
     const select = document.getElementById("klasse");
     select.replaceChildren();
+    const alle = document.createElement("option");
+    alle.value = "alle";
+    alle.textContent = "Alle Klassen";
+    select.appendChild(alle);
     liga.klassen.forEach(item => {
         const option = document.createElement("option");
         option.value = item.id;
@@ -276,69 +315,114 @@ function setzeJahresAuswahl() {
 }
 
 function setzeKopfzeile() {
-    const istEinzel = document.getElementById("ansicht").value === "einzel";
-    const kopftexte = istEinzel
-        ? ["Rang", "Name", "Mitglied", "Verein", "Ergebnis", "Bogenart"]
-        : ["Rang", "Mannschaft", "WK", "Punkte", "Ringe", "Ø-Ringe"];
-    kopftexte.forEach((textwert, index) => {
-        document.getElementById("kopf-" + (index + 1)).textContent = textwert;
-    });
+    const details = document.getElementById("details").checked;
+    document.getElementById("kopf-3").style.display = details ? "" : "none";
+    document.getElementById("kopf-5").style.display = details ? "" : "none";
+    document.getElementById("einzel-legende").style.display = "flex";
+}
+
+async function ladeBogenverwendungen(liga, gruppe, klasse, apiKey) {
+    const anzahlNachMitglied = new Map();
+    const einsaetzeNachMitglied = new Map();
+    try {
+        for (const klasseEintrag of liga.klassen) {
+            const completedUrl =
+                "https://www.rwk-onlinemelder.de/api/v1/public/completedcompetitions/806/" +
+                liga.disciplineId + "/" + gruppe.groupId + "/" + klasseEintrag.id +
+                "/null/null/0/false";
+            const completedResponse = await fetch(completedUrl, {
+                headers: {
+                    "accept": "application/json, text/plain, */*",
+                    "rwk-api-key": apiKey
+                }
+            });
+            if (!completedResponse.ok) continue;
+            const completedJson = await completedResponse.json();
+            if (!Array.isArray(completedJson.data)) continue;
+
+            const kombinationen = [];
+            completedJson.data.forEach(durchgang => {
+                if (Array.isArray(durchgang.turns)) {
+                    durchgang.turns.forEach(paarung => {
+                        kombinationen.push(paarung.combinationId);
+                    });
+                }
+            });
+
+            const detailAntworten = await Promise.all(
+                [...new Set(kombinationen)].map(async kombinationId => {
+                    try {
+                        const detailResponse = await fetch(
+                            "https://www.rwk-onlinemelder.de/api/v1/public/competitiondetails/806/" +
+                            kombinationId + "/true",
+                            {
+                                headers: {
+                                    "accept": "application/json, text/plain, */*",
+                                    "rwk-api-key": apiKey
+                                }
+                            }
+                        );
+                        if (!detailResponse.ok) return null;
+                        return await detailResponse.json();
+                    } catch (error) {
+                        return null;
+                    }
+                })
+            );
+
+            detailAntworten.forEach(detailJson => {
+                const data = detailJson?.data;
+                if (!data) return;
+                const bogenTexte = new Map(
+                    (data.addInfoArr || []).map(info => [
+                        Number(info.member_info_id),
+                        info.member_info_text || ""
+                    ])
+                );
+                ["team1", "team2"].forEach(teamKey => {
+                    (data[teamKey]?.teamMembers || []).forEach(schuetze => {
+                        const mitglied = String(schuetze.passNo);
+                        const bogen = bogenTexte.get(Number(schuetze.additionalInfo));
+                        if (!mitglied) return;
+
+                        const einsaetze = einsaetzeNachMitglied.get(mitglied) || [];
+                        einsaetze.push({
+                            klasseId: klasseEintrag.id,
+                            klasseName: klasseEintrag.name,
+                            level: liga.klassen.findIndex(item => item.id === klasseEintrag.id) + 1,
+                            team: data[teamKey]?.name || "",
+                            bogen: bogen || ""
+                        });
+                        einsaetzeNachMitglied.set(mitglied, einsaetze);
+
+                        if (!bogen) return;
+                        const zaehler = anzahlNachMitglied.get(mitglied) || new Map();
+                        zaehler.set(bogen, (zaehler.get(bogen) || 0) + 1);
+                        anzahlNachMitglied.set(mitglied, zaehler);
+                    });
+                });
+            });
+        }
+    } catch (error) {
+        return { anzahlNachMitglied, einsaetzeNachMitglied };
+    }
+    return { anzahlNachMitglied, einsaetzeNachMitglied };
 }
 
 async function laden() {
     const { liga, gruppe, klasse } = aktuelleAuswahl();
-    const listenUrl =
+    document.getElementById("originallink").href =
         "https://www.rwk-onlinemelder.de/online/listen/806" +
         "?sel_group_id=" + gruppe.groupId +
         "&sel_discipline_id=" + liga.disciplineId +
         "&sel_class_id=" + klasse.id +
-        "&showCombined=0";
-
-    document.getElementById("originallink").href = listenUrl;
+        "&sel_list_type=singleList&showCombined=0";
     document.getElementById("meta").textContent =
         gruppe.name + " · " + klasse.name + " · Schützengau Rhön-Saale";
-    document.getElementById("seitentitel").textContent =
-        document.getElementById("ansicht").value === "einzel"
-            ? "Einzelschützen"
-            : "Mannschaftstabelle";
+    document.getElementById("seitentitel").textContent = "Einzelschützen";
     document.title = gruppe.name + " - " + klasse.name;
     setzeKopfzeile();
-
-    if (document.getElementById("ansicht").value === "einzel") {
-        await ladeEinzelschuetzen(liga, gruppe, klasse);
-    } else {
-        await ladeMannschaften(listenUrl);
-    }
-}
-
-async function ladeMannschaften(listenUrl) {
-    document.getElementById("status").textContent = "Lade Mannschaftstabelle...";
-    try {
-        const response = await fetch(listenUrl);
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        const html = await response.text();
-        const dokument = new DOMParser().parseFromString(html, "text/html");
-        const zeilen = [...dokument.querySelectorAll("table.resultTable tr")].slice(1);
-        mannschaften = zeilen.map(zeile => {
-            const zellen = zeile.querySelectorAll("td");
-            return {
-                rang: text(zellen[0]),
-                team: text(zellen[1]),
-                wk: text(zellen[2]),
-                punkte: [text(zellen[3]), text(zellen[4]), text(zellen[5]), text(zellen[6])].filter(Boolean).join(" "),
-                ringe: text(zellen[7]),
-                durchschnitt: text(zellen[8])
-            };
-        }).filter(eintrag => eintrag.team);
-        if (!mannschaften.length) throw new Error("Keine Mannschaftstabelle gefunden");
-        document.getElementById("status").textContent = mannschaften.length + " Mannschaften";
-        filtern();
-    } catch (error) {
-        mannschaften = [];
-        document.getElementById("status").textContent =
-            "Mannschaftstabelle konnte nicht geladen werden";
-        filtern();
-    }
+    await ladeEinzelschuetzen(liga, gruppe, klasse);
 }
 
 async function ladeEinzelschuetzen(liga, gruppe, klasse) {
@@ -353,33 +437,202 @@ async function ladeEinzelschuetzen(liga, gruppe, klasse) {
     }
 
     const url =
-        "https://www.rwk-onlinemelder.de/api/v1/public/singleturnresults/806/" +
-        liga.disciplineNumber + "/" + gruppe.groupId + "/" +
-        liga.disciplineId + "/" + klasse.id + "/10";
+        "https://www.rwk-onlinemelder.de/api/v1/public/list/singlelist";
+    const groupId = gruppe.groupId;
+    const jahr = document.getElementById("jahr").value;
+    const body = {
+        gid: "806",
+        sel_group_id: groupId,
+        sel_discipline_id: liga.disciplineId,
+        sel_class_id: Number(klasse.id),
+        sel_turn_date: "0",
+        sel_additional_infos: "0",
+        show_single_results: "1",
+        competition_classes: "",
+        level: 0,
+        archive_group_id: jahr === "2026" ? 0 : groupId,
+        separate_classes: false,
+        ignore_minturns: true,
+        combine_genders: false
+    };
 
     try {
-        const response = await fetch(url, {
-            headers: {
-                "accept": "application/json, text/plain, */*",
-                "rwk-api-key": apiKey
+        const ausgewählteKlassen = klasse.id === "alle"
+            ? liga.klassen
+            : [klasse];
+        const listen = [];
+        for (const klasseEintrag of ausgewählteKlassen) {
+            const klassenBody = { ...body, sel_class_id: Number(klasseEintrag.id) };
+            const response = await fetch(url, {
+                method: "POST",
+                headers: {
+                    "accept": "application/json, text/plain, */*",
+                    "content-type": "application/json",
+                    "rwk-api-key": apiKey
+                },
+                body: JSON.stringify(klassenBody)
+            });
+            if (!response.ok) continue;
+            const json = await response.json();
+            if (Array.isArray(json.lists)) {
+                json.lists.forEach(list => {
+                    Object.keys(list).forEach(key => {
+                        if (Array.isArray(list[key])) {
+                            listen.push(...list[key].map(eintrag => ({
+                                ...eintrag,
+                                classId: eintrag.classId || klasseEintrag.id
+                            })));
+                        }
+                    });
+                });
+            } else if (Array.isArray(json.data)) {
+                listen.push(...json.data);
+            }
+        }
+        const auswertung = await ladeBogenverwendungen(
+            liga,
+            gruppe,
+            klasse,
+            apiKey
+        );
+        const bogenNachMitglied = auswertung.anzahlNachMitglied;
+        const einsaetzeNachMitglied = auswertung.einsaetzeNachMitglied;
+        const zusammengeführt = new Map();
+        listen.forEach(eintrag => {
+            const mitglied = String(eintrag.memberNumber ?? eintrag.memNumber ?? "");
+            if (!mitglied) return;
+            const bisher = zusammengeführt.get(mitglied);
+            if (!bisher) {
+                zusammengeführt.set(mitglied, { ...eintrag });
+            } else {
+                const anzahl = Number(bisher.count || 0) + Number(eintrag.count || 0);
+                const ringe = Number(bisher.rings || 0) + Number(eintrag.rings || 0);
+                zusammengeführt.set(mitglied, {
+                    ...bisher,
+                    count: String(anzahl),
+                    rings: ringe,
+                    average: anzahl > 0 ? ringe / anzahl : 0
+                });
             }
         });
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        const json = await response.json();
-        if (!Array.isArray(json.data)) throw new Error("Ungültiges Datenformat");
-        schuetzen = json.data
+
+        schuetzen = [...zusammengeführt.values()]
             .map(eintrag => ({
-            rang: eintrag.rank ?? "",
-            name: [eintrag.firstName, eintrag.lastName].filter(Boolean).join(" "),
-            mitglied: eintrag.memNumber ?? "",
-            team: eintrag.team ?? "",
-            ergebnis: eintrag.score ?? "",
-            bogenart: eintrag.infoText ?? ""
+                rang: eintrag.rank ?? "",
+                name: [eintrag.firstName, eintrag.lastName].filter(Boolean).join(" "),
+                mitglied: eintrag.memberNumber ?? eintrag.memNumber ?? "",
+                team: eintrag.team ?? "",
+                bogen: (() => {
+                    const mitglied = String(eintrag.memberNumber ?? eintrag.memNumber ?? "");
+                    const zaehler = bogenNachMitglied.get(mitglied);
+                    if (!zaehler || zaehler.size === 0) return "nicht verfügbar";
+                    return [...zaehler.entries()]
+                        .sort((a, b) => b[1] - a[1])
+                        .map(([bogen, anzahl]) => bogen + ": " + anzahl)
+                        .join("; ");
+                })(),
+                gruppen: (() => {
+                    const mitglied = String(eintrag.memberNumber ?? eintrag.memNumber ?? "");
+                    const einsaetze = einsaetzeNachMitglied.get(mitglied) || [];
+                    const zaehler = new Map();
+                    einsaetze.forEach(einsatz => {
+                        if (!einsatz.klasseName) return;
+                        zaehler.set(
+                            einsatz.klasseName,
+                            (zaehler.get(einsatz.klasseName) || 0) + 1
+                        );
+                    });
+                    if (zaehler.size === 0) {
+                        return klasse.name + ": " + Number(eintrag.count);
+                    }
+                    return [...zaehler.entries()]
+                        .map(([gruppeName, anzahl]) => gruppeName + ": " + anzahl)
+                        .join("; ");
+                })(),
+                kontrolldaten: (() => {
+                    const mitglied = String(eintrag.memberNumber ?? eintrag.memNumber ?? "");
+                    const zaehler = bogenNachMitglied.get(mitglied);
+                    const einsaetze = einsaetzeNachMitglied.get(mitglied) || [];
+                    const meldungen = [];
+
+                    if (zaehler && zaehler.size > 1) {
+                        meldungen.push("Bogenwechsel (" + zaehler.size + " Bogenarten)");
+                    }
+
+                    const summierteBogenanzahl = zaehler
+                        ? [...zaehler.values()].reduce((summe, anzahl) => summe + anzahl, 0)
+                        : 0;
+                    const wettkampfabweichung =
+                        summierteBogenanzahl !== Number(eintrag.count);
+                    if (wettkampfabweichung) meldungen.push("WK-Abweichung");
+
+                    const ownLevel = liga.klassen.findIndex(item => item.id === klasse.id) + 1;
+                    const ownTeam = String(eintrag.team || "").trim();
+                    const aushelfenNachOben = new Map();
+                    const aushelfenNachUnten = new Map();
+
+                    einsaetze.forEach(einsatz => {
+                        if (!einsatz.team || !einsatz.bogen || einsatz.team.trim() === ownTeam) return;
+                        if (einsatz.level < ownLevel) {
+                            const key = einsatz.bogen;
+                            aushelfenNachOben.set(key, (aushelfenNachOben.get(key) || 0) + 1);
+                        } else if (einsatz.level > ownLevel) {
+                            const key = einsatz.bogen;
+                            aushelfenNachUnten.set(key, (aushelfenNachUnten.get(key) || 0) + 1);
+                        }
+                    });
+
+                    aushelfenNachOben.forEach((anzahl, bogen) => {
+                        const maxErlaubt = ownLevel === 3 ? 2 : 3;
+                        if (anzahl > maxErlaubt) {
+                            meldungen.push("Aushelfen " + bogen + ": " + anzahl + "x");
+                        }
+                    });
+
+                    aushelfenNachUnten.forEach((anzahl, bogen) => {
+                        meldungen.push("Abwärtsaushelfen " + bogen + ": " + anzahl + "x");
+                    });
+
+                    const bogenwechsel = Boolean(zaehler && zaehler.size > 1);
+                    const aushelfenProblem = [...aushelfenNachOben.entries()].some(([bogen, anzahl]) => {
+                        const maxErlaubt = ownLevel === 3 ? 2 : 3;
+                        return anzahl > maxErlaubt;
+                    });
+                    const abwaertsProblem = aushelfenNachUnten.size > 0;
+
+                    return {
+                        meldungen,
+                        problem: bogenwechsel || aushelfenProblem || abwaertsProblem,
+                        hinweis: wettkampfabweichung
+                    };
+                })(),
+                durchschnitt: Number(eintrag.average).toLocaleString("de-DE", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                }),
+                ringe: eintrag.rings ?? "",
+                wk: eintrag.count ?? "",
+                abweichung: (() => {
+                    const mitglied = String(eintrag.memberNumber ?? eintrag.memNumber ?? "");
+                    const zaehler = bogenNachMitglied.get(mitglied);
+                    const summierteAnzahl = zaehler
+                        ? [...zaehler.values()].reduce((summe, anzahl) => summe + anzahl, 0)
+                        : 0;
+                    return summierteAnzahl !== Number(eintrag.count);
+                })()
             }))
-            .sort((a, b) => Number(b.ergebnis) - Number(a.ergebnis))
-            .slice(0, 5);
+            .sort((a, b) =>
+                Number(String(b.durchschnitt).replace(",", "."))
+                - Number(String(a.durchschnitt).replace(",", "."))
+                || Number(b.ringe) - Number(a.ringe)
+                || a.name.localeCompare(b.name, "de")
+            )
+            .map((eintrag, index) => ({
+                ...eintrag,
+                rang: String(index + 1) + "."
+            }));
         document.getElementById("status").textContent =
-            schuetzen.length + " beste Einzelschützen";
+            schuetzen.length + " aktive Einzelschützen";
         filtern();
     } catch (error) {
         schuetzen = [];
@@ -401,36 +654,65 @@ function klasseWechseln() {
     laden();
 }
 
-function ansichtWechseln() {
-    document.getElementById("suche").value = "";
-    laden();
+function detailsWechseln() {
+    setzeKopfzeile();
+    filtern();
 }
 
 function filtern() {
     const suchtext = document.getElementById("suche").value.toLowerCase();
-    const istEinzel = document.getElementById("ansicht").value === "einzel";
-    const gefiltert = istEinzel
-        ? schuetzen.filter(eintrag => [
-            eintrag.rang, eintrag.name, eintrag.mitglied,
-            eintrag.team, eintrag.ergebnis, eintrag.bogenart
-        ].join(" ").toLowerCase().includes(suchtext))
-        : mannschaften.filter(eintrag =>
-            [eintrag.rang, eintrag.team, eintrag.wk, eintrag.punkte,
-             eintrag.ringe, eintrag.durchschnitt]
-                .join(" ").toLowerCase().includes(suchtext));
+    const details = document.getElementById("details").checked;
+    const gefiltert = schuetzen.filter(eintrag => [
+        eintrag.rang,
+        eintrag.name,
+        eintrag.mitglied,
+        eintrag.team,
+        eintrag.durchschnitt,
+        eintrag.ringe,
+        eintrag.wk,
+        eintrag.gruppen,
+        eintrag.bogen,
+        eintrag.kontrolldaten?.meldungen.join(" ")
+    ].join(" ").toLowerCase().includes(suchtext));
 
     const tbody = document.getElementById("ergebnisse");
     tbody.replaceChildren();
     gefiltert.forEach(eintrag => {
         const tr = document.createElement("tr");
-        const werte = istEinzel
-            ? [eintrag.rang, eintrag.name, eintrag.mitglied, eintrag.team,
-               eintrag.ergebnis, eintrag.bogenart]
-            : [eintrag.rang, eintrag.team, eintrag.wk, eintrag.punkte,
-               eintrag.ringe, eintrag.durchschnitt];
-        werte.forEach(wert => {
+        const werte = [
+            eintrag.rang,
+            eintrag.name,
+            eintrag.mitglied,
+            eintrag.team,
+            eintrag.durchschnitt,
+            eintrag.ringe,
+            eintrag.wk,
+            eintrag.gruppen,
+            eintrag.bogen,
+            eintrag.kontrolldaten?.meldungen.length
+                ? eintrag.kontrolldaten.meldungen.join("; ")
+                : "OK"
+        ];
+        werte.forEach((wert, index) => {
             const td = document.createElement("td");
             td.textContent = wert ?? "";
+            if (index === 2 || index === 5) {
+                td.style.display = details ? "" : "none";
+            }
+            if (index === 1 && eintrag.kontrolldaten?.problem) {
+                td.classList.add("abweichung");
+                td.title = eintrag.kontrolldaten.meldungen.join("; ");
+            } else if (index === 1 && eintrag.kontrolldaten?.hinweis) {
+                td.classList.add("regelhinweis");
+                td.title = eintrag.kontrolldaten.meldungen.join("; ");
+            }
+            if (index === 9) {
+                td.className = eintrag.kontrolldaten?.problem
+                    ? "regelproblem"
+                    : eintrag.kontrolldaten?.hinweis
+                        ? "regelhinweis"
+                        : "regelok";
+            }
             tr.appendChild(td);
         });
         tbody.appendChild(tr);

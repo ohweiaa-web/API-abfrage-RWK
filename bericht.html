@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rundenwettkampf-Bericht</title>
+<style>
+:root {
+    color-scheme: light;
+    --green: #1f6a45;
+    --green-dark: #174e34;
+    --paper: #ffffff;
+    --line: #dfe7e2;
+    --muted: #68766f;
+    --amber: #8a5a00;
+    --red: #a61b1b;
+}
+* { box-sizing: border-box; }
+body {
+    min-height: 100vh;
+    margin: 0;
+    padding: 32px 16px;
+    background: #eff3f0;
+    color: #1d2b24;
+    font-family: Arial, sans-serif;
+}
+main {
+    width: min(1180px, 100%);
+    margin: 0 auto;
+}
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+h1 {
+    margin: 0;
+    font-size: clamp(24px, 4vw, 36px);
+}
+.meta {
+    margin: 6px 0 0;
+    color: var(--muted);
+}
+.header-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+}
+.link-button {
+    flex: 0 0 auto;
+    padding: 10px 14px;
+    border: 1px solid var(--green);
+    border-radius: 8px;
+    color: var(--green);
+    text-decoration: none;
+    font-weight: 700;
+}
+.link-button:hover { background: #edf7f1; }
+.card {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper);
+    box-shadow: 0 8px 28px rgba(31, 70, 49, 0.08);
+}
+.toolbar {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 16px;
+}
+.feld {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: var(--green-dark);
+    font-size: 13px;
+    font-weight: 700;
+}
+.feld select {
+    height: 44px;
+    min-width: 230px;
+    padding: 0 12px;
+    border: 1px solid #bcc9c1;
+    border-radius: 8px;
+    background: #fff;
+    color: #1d2b24;
+    font-size: 16px;
+}
+.feld select:focus,
+.form input:focus,
+.form textarea:focus {
+    outline: 3px solid rgba(31, 106, 69, 0.14);
+    border-color: var(--green);
+}
+#status {
+    align-self: center;
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 14px;
+}
+.layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 390px;
+    gap: 16px;
+    align-items: start;
+    margin-top: 16px;
+}
+.kartenkopf {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 16px 16px 0;
+}
+.kartenkopf h2 {
+    margin: 0;
+    color: var(--green-dark);
+    font-size: 18px;
+}
+.karten-meta {
+    color: var(--muted);
+    font-size: 13px;
+}
+.vorschau { overflow: hidden; }
+.papier-rahmen {
+    padding: 20px 16px 6px;
+}
+.papier {
+    max-width: 720px;
+    min-height: 460px;
+    margin: 0 auto;
+    padding: 56px 64px 72px;
+    border: 1px solid #e3e7e4;
+    background: #fff;
+    box-shadow: 0 6px 22px rgba(31, 70, 49, 0.10);
+    /* Formatierung wie im bisherigen Word-Bericht (Aptos, Heading 1/2 in 0F4761) */
+    color: #000000;
+    font-family: "Aptos", "Calibri", "Segoe UI", Arial, sans-serif;
+    font-size: 14.67px;      /* 11 pt */
+    line-height: 1.08;
+}
+.papier h1 {
+    margin: 0 0 5.33px;
+    color: #0F4761;
+    font-family: "Aptos Display", "Aptos", "Calibri Light", "Segoe UI", Arial, sans-serif;
+    font-size: 26.67px;      /* 20 pt */
+    font-weight: 400;
+    line-height: 1.08;
+}
+.papier h2 {
+    margin: 10.67px 0 5.33px;
+    color: #0F4761;
+    font-family: "Aptos Display", "Aptos", "Calibri Light", "Segoe UI", Arial, sans-serif;
+    font-size: 21.33px;      /* 16 pt */
+    font-weight: 400;
+    line-height: 1.08;
+}
+.papier p {
+    margin: 0 0 10.67px;
+}
+.papier .abstand { height: 26px; }
+.papier .leer {
+    color: var(--muted);
+    font-style: italic;
+}
+.vorschau-hinweis {
+    margin: 0;
+    padding: 10px 16px 14px;
+    color: var(--amber);
+    font-size: 13px;
+}
+.vorschau-fehler {
+    margin: 0;
+    padding: 48px 24px;
+    color: var(--red);
+    text-align: center;
+}
+.versand { padding-bottom: 16px; }
+.versand .kartenkopf { padding-bottom: 4px; }
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 16px 0;
+}
+.form label {
+    margin-top: 8px;
+    color: var(--green-dark);
+    font-size: 13px;
+    font-weight: 700;
+}
+.form input,
+.form textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #bcc9c1;
+    border-radius: 8px;
+    background: #fff;
+    color: #1d2b24;
+    font: 15px/1.4 Arial, sans-serif;
+}
+.form textarea {
+    min-height: 132px;
+    resize: vertical;
+}
+.anhang {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 12px 16px 0;
+    padding: 8px 10px;
+    border: 1px dashed #bcc9c1;
+    border-radius: 8px;
+    background: #f7faf8;
+    color: var(--muted);
+    font-size: 13px;
+}
+.anhang strong { color: var(--green-dark); }
+.aktionen {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 16px 0;
+}
+.btn {
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 1px solid var(--green);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--green-dark);
+    font: 700 15px Arial, sans-serif;
+    cursor: pointer;
+}
+.btn:hover:not(:disabled) { background: #edf7f1; }
+.btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+.btn-primary {
+    background: var(--green);
+    color: #fff;
+}
+.btn-primary:hover:not(:disabled) { background: var(--green-dark); }
+.btn-leise {
+    border-color: #bcc9c1;
+    color: var(--muted);
+    font-weight: 400;
+}
+.helfer-status {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 12px 16px 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.4;
+}
+.helfer-status.aktiv { background: #edf7f1; color: var(--green-dark); }
+.helfer-status.inaktiv { background: #fff8dc; color: var(--amber); }
+.helfer-status.pruefen { background: #f7faf8; color: var(--muted); }
+.helfer-punkt {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex: 0 0 auto;
+}
+.aktiv .helfer-punkt { background: #1f6a45; }
+.inaktiv .helfer-punkt { background: #d48b00; }
+.pruefen .helfer-punkt { background: #bcc9c1; }
+.linklike {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-decoration: underline;
+    font-size: 13px;
+    cursor: pointer;
+}
+.meldung {
+    margin: 10px 16px 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.45;
+}
+.meldung.ok { background: #edf7f1; color: var(--green-dark); border: 1px solid #b9dcc9; }
+.meldung.warn { background: #fff8dc; color: var(--amber); border: 1px solid #ecd48a; }
+.meldung.fehler { background: #fff1f1; color: var(--red); border: 1px solid #e8b9b9; }
+.kleingedrucktes {
+    margin: 12px 16px 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.45;
+}
+@media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    #status { margin-left: 0; }
+}
+@media (max-width: 620px) {
+    body { padding: 20px 10px; }
+    .header { align-items: flex-start; }
+    .feld select { min-width: 0; width: 100%; }
+    .feld { flex: 1 1 100%; }
+    .papier { padding: 36px 26px 48px; }
+}
+</style>
+</head>
+<body>
+<main>
+    <div class="header">
+        <div>
+            <h1 id="seitentitel">Rundenwettkampf-Bericht</h1>
+            <p class="meta">Bericht für die Saale-Zeitung · Webansicht, Word-Dokument und Outlook</p>
+        </div>
+        <nav class="header-links" aria-label="Weitere Seiten">
+            <a class="link-button" href="./index.html">Einzelschützen</a>
+        </nav>
+    </div>
+
+    <section class="card" aria-label="Bericht auswählen">
+        <div class="toolbar">
+            <label class="feld" for="jahr">
+                Jahr
+                <select id="jahr" aria-label="Jahr auswählen" onchange="jahrWechseln()"></select>
+            </label>
+            <label class="feld" for="runde">
+                Runde
+                <select id="runde" aria-label="Runde auswählen" onchange="rundeWechseln()"></select>
+            </label>
+            <span id="status" role="status">Lade …</span>
+        </div>
+    </section>
+
+    <div class="layout">
+        <section class="card vorschau" aria-label="Webansicht des Berichts">
+            <div class="kartenkopf">
+                <h2>Webansicht</h2>
+                <span id="vorschau-meta" class="karten-meta"></span>
+            </div>
+            <div class="papier-rahmen">
+                <div id="bericht-vorschau" class="papier" aria-live="polite"></div>
+            </div>
+            <p id="vorschau-hinweis" class="vorschau-hinweis" hidden></p>
+        </section>
+
+        <aside class="card versand" aria-label="E-Mail und Versand">
+            <div class="kartenkopf">
+                <h2>Versand an die Saale-Zeitung</h2>
+            </div>
+            <div class="form">
+                <label for="empfaenger">An</label>
+                <input type="text" id="empfaenger" autocomplete="off" spellcheck="false" placeholder="sport@saale-zeitung.de">
+                <label for="betreff">Betreff</label>
+                <input type="text" id="betreff" autocomplete="off">
+                <label for="nachricht">Nachricht</label>
+                <textarea id="nachricht" rows="6"></textarea>
+            </div>
+            <div class="anhang">
+                <span>Anhang:</span>
+                <strong id="anhang-name">–</strong>
+            </div>
+            <div class="aktionen">
+                <button id="btn-outlook" class="btn btn-primary" type="button" onclick="inOutlookOeffnen()">In Outlook öffnen (mit Anhang)</button>
+                <button id="btn-download" class="btn" type="button" onclick="wordHerunterladen()">Word-Datei herunterladen (.docx)</button>
+                <button id="btn-kopieren" class="btn btn-leise" type="button" onclick="berichtKopieren()">Berichtstext kopieren</button>
+            </div>
+            <div id="helfer-status" class="helfer-status pruefen" role="status"></div>
+            <p id="meldung" class="meldung" role="status" hidden></p>
+            <p class="kleingedrucktes">
+                „In Outlook öffnen“ erstellt über den lokalen Outlook-Helfer eine neue E-Mail mit dem
+                Bericht als Word-Dokument im Anhang. Die E-Mail wird nicht automatisch versendet –
+                bitte in Outlook prüfen und selbst absenden.
+            </p>
+        </aside>
+    </div>
+</main>
+
+<script src="./config.js"></script>
+<script src="./rwk-daten.js"></script>
+<script src="./bericht-logik.js"></script>
+<script src="./bericht-vorlage.js"></script>
+<script src="./bericht-docx.js"></script>
+<script>
+const HELFER_URL_VORGABE = "http://127.0.0.1:17865";
+
+const PRESSE_VORGABEN = {
+    empfaenger: "sport@saale-zeitung.de",
+    betreff: "Ergebnisse {runde}. Rundenwettkampf Bogen {jahr}",
+    nachricht: "Sehr geehrte Damen und Herren,\n\nanbei erhalten Sie die Ergebnisse des {runde}. Rundenwettkampfes Bogen {jahr}.\n\nMit freundlichen Grüßen"
+};
+
+let saison = null;
+let aktuellerBericht = null;
+let docxBlob = null;
+let ladeKennung = 0;
+let outlookLaeuft = false;
+let helferPruefung = 0;
+const detailCache = new Map();
+const mailBearbeitet = { empfaenger: false, betreff: false, nachricht: false };
+
+function el(id) {
+    return document.getElementById(id);
+}
+
+function presseKonfig() {
+    return window.RWK_PRESSE_CONFIG || {};
+}
+
+function helferUrl() {
+    return String(presseKonfig().helferUrl || HELFER_URL_VORGABE).replace(/\/+$/, "");
+}
+
+// ---- Auswahl (Jahr / Runde) ------------------------------------------------
+
+function ermittleJahre() {
+    const jahre = new Set();
+    Object.values(ligaDaten).forEach(liga => Object.keys(liga.jahre).forEach(jahr => jahre.add(jahr)));
+    return [...jahre].sort((a, b) => Number(b) - Number(a));
+}
+
+function klassenFuerJahr(jahr) {
+    const liste = [];
+    RWKBerichtLogik.KLASSEN_REIHENFOLGE.forEach(([ligaKey, klasseId]) => {
+        const liga = ligaDaten[ligaKey];
+        const gruppe = liga?.jahre?.[jahr];
+        const klasse = liga?.klassen.find(eintrag => eintrag.id === klasseId);
+        if (!liga || !gruppe || !klasse) return;
+        liste.push({
+            ligaKey,
+            liga,
+            gruppe,
+            klasse,
+            ueberschrift: (klasse.berichtName || klasse.name) + ":"
+        });
+    });
+    return liste;
+}
+
+function aktuelleRunden() {
+    if (!saison) return [];
+    return RWKBerichtLogik.ermittleRunden(saison.klassen.map(eintrag => eintrag.turns));
+}
+
+// ---- API -------------------------------------------------------------------
+
+async function apiJson(pfad) {
+    const apiKey = configurierterApiKey();
+    if (!apiKey) throw new Error("API-Key ist nicht konfiguriert (config.js).");
+    const antwort = await fetch(RWK_BASIS + pfad, {
+        headers: {
+            accept: "application/json, text/plain, */*",
+            "rwk-api-key": apiKey
+        }
+    });
+    if (!antwort.ok) throw new Error("API-Antwort " + antwort.status);
+    const json = await antwort.json();
+    if (json && json.code !== undefined && Number(json.code) !== 200) {
+        throw new Error(json.message || "API-Fehler " + json.code);
+    }
+    return json;
+}
+
+function completedPfad(eintrag) {
+    return "/api/v1/public/completedcompetitions/806/" +
+        eintrag.liga.disciplineId + "/" + eintrag.gruppe.groupId + "/" + eintrag.klasse.id +
+        "/null/null/0/false";
+}
+
+// ---- Laden -----------------------------------------------------------------
+
+function zeigeStatus(text) {
+    el("status").textContent = text;
+}
+
+function setzeAktionenAktiv(aktiv) {
+    ["btn-outlook", "btn-download", "btn-kopieren"].forEach(id => {
+        el(id).disabled = !aktiv;
+    });
+}
+
+async function saisonLaden(jahr) {
+    const kennung = ++ladeKennung;
+    aktuellerBericht = null;
+    docxBlob = null;
+    versteckeMeldung();
+    el("runde").replaceChildren();
+    el("runde").disabled = true;
+    setzeAktionenAktiv(false);
+    zeigeStatus("Lade Runden für " + jahr + " …");
+    zeigeVorschau();
+
+    const klassen = klassenFuerJahr(jahr);
+    const ergebnisse = await Promise.all(klassen.map(async eintrag => {
+        try {
+            const json = await apiJson(completedPfad(eintrag));
+            return { ...eintrag, turns: Array.isArray(json.data) ? json.data : [], fehler: null };
+        } catch (fehler) {
+            return { ...eintrag, turns: [], fehler: fehler.message || String(fehler) };
+        }
+    }));
+    if (kennung !== ladeKennung) return;
+
+    saison = { jahr, klassen: ergebnisse };
+    const runden = aktuelleRunden();
+    const selects = el("runde");
+    runden.forEach(runde => {
+        const option = document.createElement("option");
+        option.value = String(runde.runde);
+        option.textContent = runde.runde + ". Runde – " + RWKBerichtLogik.datumAlsText(runde.datum);
+        selects.appendChild(option);
+    });
+
+    if (runden.length === 0) {
+        const fehlerTexte = [...new Set(ergebnisse.map(e => e.fehler).filter(Boolean))];
+        zeigeVorschauFehler(
+            fehlerTexte.length
+                ? "Die Runden konnten nicht geladen werden: " + fehlerTexte[0]
+                : "Für " + jahr + " wurden keine abgeschlossenen Runden gefunden."
+        );
+        zeigeStatus(fehlerTexte.length ? "Laden fehlgeschlagen" : "Keine Runden vorhanden");
+        return;
+    }
+
+    selects.disabled = false;
+    selects.value = String(runden[0].runde);
+    const fehlerAnzahl = ergebnisse.filter(e => e.fehler).length;
+    await berichtLaden(Number(selects.value));
+    if (fehlerAnzahl > 0 && saison && saison.jahr === jahr) {
+        zeigeMeldung(fehlerAnzahl + " von " + ergebnisse.length + " Klassen konnten nicht geladen werden und fehlen im Bericht.", "warn");
+    }
+}
+
+async function berichtLaden(runde) {
+    if (!saison) return;
+    const kennung = ++ladeKennung;
+    setzeAktionenAktiv(false);
+    versteckeMeldung();
+    zeigeStatus("Lade Ergebnisse der " + runde + ". Runde …");
+
+    const rundenInfo = aktuelleRunden().find(eintrag => eintrag.runde === runde);
+    const eintraege = saison.klassen.map(eintrag => ({
+        ueberschrift: eintrag.ueberschrift,
+        turn: (eintrag.turns || []).find(turn => Number(turn.turnNumber) === runde) || null
+    }));
+
+    const kombinationen = [];
+    eintraege.forEach(eintrag => {
+        (eintrag.turn?.turns || []).forEach(paarung => {
+            if (paarung && paarung.combinationId != null) kombinationen.push(Number(paarung.combinationId));
+        });
+    });
+    const eindeutige = [...new Set(kombinationen)];
+    const fehlendeDetails = [];
+    await Promise.all(eindeutige.filter(id => !detailCache.has(id)).map(async id => {
+        try {
+            const json = await apiJson("/api/v1/public/competitiondetails/806/" + id + "/true");
+            if (json && json.data) detailCache.set(id, json.data);
+            else fehlendeDetails.push(id);
+        } catch (fehler) {
+            fehlendeDetails.push(id);
+        }
+    }));
+    if (kennung !== ladeKennung) return;
+
+    if (fehlendeDetails.length > 0) {
+        zeigeVorschauFehler("Die Ergebnisdetails konnten nicht vollständig geladen werden (" +
+            fehlendeDetails.length + " von " + eindeutige.length + " Paarungen). Bitte erneut versuchen.");
+        zeigeStatus("Ergebnisdetails nicht vollständig geladen");
+        return;
+    }
+
+    aktuellerBericht = RWKBerichtLogik.erstelleBericht({
+        jahr: saison.jahr,
+        runde,
+        datum: rundenInfo?.datum || "",
+        eintraege,
+        details: detailCache
+    });
+    docxBlob = null;
+    zeigeVorschau();
+    setzeMailVorgaben();
+    setzeAktionenAktiv(true);
+    zeigeStatus(aktuellerBericht.abschnitte.length + " von " + saison.klassen.length + " Klassen" +
+        (aktuellerBericht.datum ? " · " + RWKBerichtLogik.datumAlsText(aktuellerBericht.datum) : ""));
+}
+
+// ---- Webansicht ------------------------------------------------------------
+
+function zeigeVorschau() {
+    const box = el("bericht-vorschau");
+    const hinweis = el("vorschau-hinweis");
+    box.replaceChildren();
+    hinweis.hidden = true;
+    hinweis.textContent = "";
+    const bericht = aktuellerBericht;
+    el("anhang-name").textContent = bericht ? bericht.dateiname : "–";
+    el("vorschau-meta").textContent = bericht
+        ? "Runde " + bericht.runde + (bericht.datum ? " · " + RWKBerichtLogik.datumAlsText(bericht.datum) : "") + " · " + bericht.jahr
+        : "";
+    if (!bericht) return;
+
+    const titel = document.createElement("h1");
+    titel.textContent = bericht.titel;
+    box.appendChild(titel);
+
+    if (bericht.abschnitte.length === 0) {
+        const leer = document.createElement("p");
+        leer.className = "leer";
+        leer.textContent = "Für diese Runde liegen noch keine Ergebnisse vor.";
+        box.appendChild(leer);
+    }
+    bericht.abschnitte.forEach(abschnitt => {
+        const ueberschrift = document.createElement("h2");
+        ueberschrift.textContent = abschnitt.ueberschrift;
+        box.appendChild(ueberschrift);
+        const text = document.createElement("p");
+        text.textContent = abschnitt.text;
+        box.appendChild(text);
+        const abstand = document.createElement("div");
+        abstand.className = "abstand";
+        box.appendChild(abstand);
+    });
+
+    if (bericht.fehlende.length > 0) {
+        hinweis.hidden = false;
+        hinweis.textContent = "Ohne Ergebnis in dieser Runde (nicht im Word-Dokument): " +
+            bericht.fehlende.join(", ") + ".";
+    }
+}
+
+function zeigeVorschauFehler(text) {
+    const box = el("bericht-vorschau");
+    box.replaceChildren();
+    const absatz = document.createElement("p");
+    absatz.className = "vorschau-fehler";
+    absatz.textContent = text;
+    box.appendChild(absatz);
+    el("vorschau-meta").textContent = "";
+    el("vorschau-hinweis").hidden = true;
+    el("anhang-name").textContent = "–";
+    aktuellerBericht = null;
+    docxBlob = null;
+    setzeAktionenAktiv(false);
+}
+
+// ---- E-Mail-Vorgaben -------------------------------------------------------
+
+function fuellePlatzhalter(vorlage, bericht) {
+    return String(vorlage || "")
+        .replace(/\{runde\}/g, String(bericht.runde))
+        .replace(/\{jahr\}/g, String(bericht.jahr))
+        .replace(/\{datum\}/g, RWKBerichtLogik.datumAlsText(bericht.datum))
+        .replace(/\{titel\}/g, bericht.titel);
+}
+
+function setzeMailVorgaben() {
+    if (!aktuellerBericht) return;
+    const konfig = presseKonfig();
+    if (!mailBearbeitet.empfaenger || !el("empfaenger").value.trim()) {
+        el("empfaenger").value = konfig.empfaenger || PRESSE_VORGABEN.empfaenger;
+    }
+    if (!mailBearbeitet.betreff) {
+        el("betreff").value = fuellePlatzhalter(konfig.betreff || PRESSE_VORGABEN.betreff, aktuellerBericht);
+    }
+    if (!mailBearbeitet.nachricht) {
+        el("nachricht").value = fuellePlatzhalter(konfig.nachricht || PRESSE_VORGABEN.nachricht, aktuellerBericht);
+    }
+}
+
+// ---- Meldungen und Outlook-Helfer -----------------------------------------
+
+function zeigeMeldung(text, art) {
+    const box = el("meldung");
+    box.hidden = false;
+    box.className = "meldung " + (art || "ok");
+    box.textContent = text;
+}
+
+function versteckeMeldung() {
+    const box = el("meldung");
+    box.hidden = true;
+    box.textContent = "";
+}
+
+function setzeHelferStatus(aktiv) {
+    const box = el("helfer-status");
+    box.replaceChildren();
+    box.className = "helfer-status " + (aktiv === true ? "aktiv" : aktiv === false ? "inaktiv" : "pruefen");
+    const punkt = document.createElement("span");
+    punkt.className = "helfer-punkt";
+    box.appendChild(punkt);
+    const text = document.createElement("span");
+    if (aktiv === true) {
+        text.textContent = "Outlook-Helfer ist aktiv – die E-Mail kann direkt in Outlook geöffnet werden.";
+    } else if (aktiv === false) {
+        text.textContent = "Outlook-Helfer ist nicht gestartet. Bitte „Outlook-Helfer.cmd“ im Projektordner doppelklicken (startet den Helfer im Hintergrund), danach hier erneut prüfen.";
+    } else {
+        text.textContent = "Prüfe Outlook-Helfer …";
+    }
+    box.appendChild(text);
+    if (aktiv === false) {
+        const knopf = document.createElement("button");
+        knopf.type = "button";
+        knopf.className = "linklike";
+        knopf.textContent = "Erneut prüfen";
+        knopf.addEventListener("click", () => pruefeHelfer());
+        box.appendChild(knopf);
+    }
+}
+
+async function pruefeHelfer() {
+    if (outlookLaeuft) return;
+    const pruefung = ++helferPruefung;
+    try {
+        const steuerung = new AbortController();
+        const zeitgeber = setTimeout(() => steuerung.abort(), 4000);
+        const antwort = await fetch(helferUrl() + "/status", { cache: "no-store", signal: steuerung.signal });
+        clearTimeout(zeitgeber);
+        const json = antwort.ok ? await antwort.json().catch(() => null) : null;
+        if (pruefung === helferPruefung) setzeHelferStatus(Boolean(json && json.ok));
+    } catch (fehler) {
+        if (pruefung === helferPruefung) setzeHelferStatus(false);
+    }
+}
+
+// ---- Aktionen --------------------------------------------------------------
+
+async function holeDocx() {
+    if (!aktuellerBericht) throw new Error("Es ist kein Bericht geladen.");
+    if (!docxBlob) docxBlob = await RWKBerichtDocx.erstelleBerichtDocx(aktuellerBericht);
+    return docxBlob;
+}
+
+async function blobZuBase64(blob) {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let binaer = "";
+    const schritt = 0x8000;
+    for (let i = 0; i < bytes.length; i += schritt) {
+        binaer += String.fromCharCode.apply(null, bytes.subarray(i, i + schritt));
+    }
+    return btoa(binaer);
+}
+
+async function wordHerunterladen() {
+    if (!aktuellerBericht) return;
+    const knopf = el("btn-download");
+    knopf.disabled = true;
+    try {
+        const blob = await holeDocx();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = aktuellerBericht.dateiname;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        zeigeMeldung("Word-Datei „" + aktuellerBericht.dateiname + "“ wurde heruntergeladen (Ordner „Downloads“).", "ok");
+    } catch (fehler) {
+        zeigeMeldung("Word-Datei konnte nicht erstellt werden: " + (fehler.message || fehler), "fehler");
+    } finally {
+        knopf.disabled = false;
+    }
+}
+
+async function inOutlookOeffnen() {
+    if (!aktuellerBericht) return;
+    const knopf = el("btn-outlook");
+    const alterText = knopf.textContent;
+    knopf.disabled = true;
+    knopf.textContent = "Outlook wird geöffnet …";
+    outlookLaeuft = true;
+    helferPruefung++;
+    versteckeMeldung();
+    try {
+        const blob = await holeDocx();
+        const daten = await blobZuBase64(blob);
+        const antwort = await fetch(helferUrl() + "/senden", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+                empfaenger: el("empfaenger").value.trim(),
+                betreff: el("betreff").value.trim(),
+                nachricht: el("nachricht").value,
+                dateiname: aktuellerBericht.dateiname,
+                daten
+            })
+        });
+        const json = await antwort.json().catch(() => null);
+        if (!antwort.ok || !json || !json.ok) {
+            throw new Error(json?.fehler || ("Outlook-Helfer meldete den Fehler " + antwort.status));
+        }
+        setzeHelferStatus(true);
+        zeigeMeldung("Outlook wurde mit „" + aktuellerBericht.dateiname + "“ als Anhang geöffnet. Bitte E-Mail prüfen und selbst senden.", "ok");
+    } catch (fehler) {
+        if (fehler instanceof TypeError) {
+            setzeHelferStatus(false);
+            zeigeMeldung("Der Outlook-Helfer ist nicht erreichbar. Bitte „Outlook-Helfer.cmd“ im Projektordner doppelklicken und danach erneut auf „In Outlook öffnen“ klicken. Alternativ die Word-Datei herunterladen.", "warn");
+        } else {
+            zeigeMeldung("Outlook konnte nicht geöffnet werden: " + (fehler.message || fehler), "fehler");
+        }
+    } finally {
+        outlookLaeuft = false;
+        knopf.disabled = false;
+        knopf.textContent = alterText;
+    }
+}
+
+async function kopiereInZwischenablage(text) {
+    if (navigator.clipboard?.writeText) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return;
+        } catch (fehler) {
+            // Fallback unten
+        }
+    }
+    const hilfe = document.createElement("textarea");
+    hilfe.value = text;
+    hilfe.style.position = "fixed";
+    hilfe.style.opacity = "0";
+    document.body.appendChild(hilfe);
+    hilfe.select();
+    const erfolg = document.execCommand("copy");
+    hilfe.remove();
+    if (!erfolg) throw new Error("Kopieren nicht möglich");
+}
+
+async function berichtKopieren() {
+    if (!aktuellerBericht) return;
+    try {
+        await kopiereInZwischenablage(RWKBerichtLogik.berichtAlsText(aktuellerBericht));
+        zeigeMeldung("Berichtstext wurde in die Zwischenablage kopiert.", "ok");
+    } catch (fehler) {
+        zeigeMeldung("Berichtstext konnte nicht kopiert werden: " + (fehler.message || fehler), "fehler");
+    }
+}
+
+// ---- Wechsel und Start -----------------------------------------------------
+
+function jahrWechseln() {
+    mailBearbeitet.betreff = false;
+    mailBearbeitet.nachricht = false;
+    saisonLaden(el("jahr").value);
+}
+
+function rundeWechseln() {
+    const runde = Number(el("runde").value);
+    if (Number.isFinite(runde) && runde > 0) berichtLaden(runde);
+}
+
+function starteSeite() {
+    const jahre = ermittleJahre();
+    const jahrAuswahl = el("jahr");
+    jahre.forEach(jahr => {
+        const option = document.createElement("option");
+        option.value = jahr;
+        option.textContent = jahr;
+        jahrAuswahl.appendChild(option);
+    });
+    if (jahre.length > 0) jahrAuswahl.value = jahre[0];
+
+    ["empfaenger", "betreff", "nachricht"].forEach(id => {
+        el(id).addEventListener("input", () => {
+            mailBearbeitet[id] = true;
+        });
+    });
+
+    setzeAktionenAktiv(false);
+    setzeHelferStatus(null);
+    pruefeHelfer();
+    setInterval(pruefeHelfer, 20000);
+    window.addEventListener("focus", pruefeHelfer);
+
+    if (jahre.length > 0) saisonLaden(jahrAuswahl.value);
+}
+
+starteSeite();
+</script>
+</body>
+</html>

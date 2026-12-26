@@ -545,18 +545,58 @@ Beispiel aus Durchgang 10:
 
 ## Datenanzeige
 
-Die Benutzeroberfläche bietet eine Auswahl für alle fünf Klassen. Sie versucht, die aktuelle Mannschaftstabelle direkt von der HTML-Liste zu laden. Wenn externe Seitenzugriffe durch die Browserumgebung oder CORS blockiert werden, zeigt die Seite einen dokumentierten Stand der zuletzt geprüften Tabelle als Fallback an.
+Die Benutzeroberfläche bietet eine reine Einzelschützenwertung. Ausgewählt werden Jahr und Klasse. Die geschossene Gruppe wird pro Schütze in der Tabelle angezeigt. Mitgliedsnummer und Gesamtringe können über ein Häkchen in der Kopfzeile ein- oder ausgeblendet werden.
 
 Die HTML-Seite bietet zusätzlich folgende Auswahlmöglichkeiten:
 
 - Liga: Erwachsene oder Schüler
 - Jahr: entsprechend der ausgewählten Liga
 - Klasse: Klassen der ausgewählten Liga
-- Ansicht: Mannschaftstabelle oder Einzelschützen
+- Details: Mitgliedsnummer und Gesamtringe optional anzeigen
 
-Einzelschützen werden über `singleturnresults/806/<DISZIPLINNUMMER>/<GRUPPE>/<DISZIPLIN_ID>/<KLASSE>/10` geladen.
+Einzelschützen werden über den POST-Endpunkt `/api/v1/public/list/singlelist` geladen.
 
-Die Seite zeigt pro Gruppe höchstens die fünf Einzelschützen mit dem höchsten Ergebnis. Der API-Key wird nicht abgefragt oder in der Oberfläche eingegeben. Für lokale Konfigurationen kann `config.js` aus `config.example.js` erzeugt werden. Die Datei `config.js` ist in `.gitignore` ausgeschlossen und darf keinen API-Key ins Repository übernehmen.
+Die Seite zeigt die komplette serverseitige Einzelrangliste der ausgewählten Klasse, nicht nur die besten fünf. Die Antwort enthält unter anderem `rank`, `firstName`, `lastName`, `memberNumber`, `team`, `average`, `rings`, `count` und `classId`.
+
+Die Bogenart wird nicht aus der Mitgliedsstammdatei abgeleitet, sondern aus den abgeschlossenen Wettkämpfen:
+
+1. `/api/v1/public/completedcompetitions/806/<DISZIPLIN_ID>/<GRUPPEN_ID>/<KLASSEN_ID>/null/null/0/false` liefert alle Durchgänge und Paarungs-IDs.
+2. `/api/v1/public/competitiondetails/806/<COMBINATION_ID>/true` liefert für beide Teams die Teilnehmer mit `passNo`, `score` und `additionalInfo`.
+3. Das Feld `addInfoArr` ordnet `additionalInfo` der Bogenart zu, zum Beispiel `23 = Recurve` oder `21 = Compound`.
+4. Die Ergebnisse werden je Mitgliedsnummer gezählt: `Recurve: 8`, `Compound: 2` usw.
+
+Damit lässt sich erkennen, welcher Schütze bei welchen Wettkämpfen mit welchem Bogen geschossen hat. Ein Schütze kann mehrere Bogenarten mit getrennten Anzahlen haben.
+
+Für jeden Einzelschützen wird außerdem die Summe der gezählten Bogenverwendungen mit der Gesamtanzahl seiner abgeschlossenen Wettkämpfe (`WK`) verglichen:
+
+- Stimmen beide Werte überein, bleibt der Name normal dargestellt.
+- Stimmen sie nicht überein, wird der Name rot hervorgehoben.
+- Die Markierung weist auf fehlende, nicht zuordenbare oder zusätzliche Bogenangaben hin.
+
+Zusätzliche Kontrollmeldungen in der Einzelschützenansicht:
+
+- **Bogenwechsel:** Wird für einen Schützen mehr als eine Bogenart in den abgeschlossenen Wettkampfdetails erkannt, erscheint eine Regelproblem-Meldung.
+- **Aushelfen nach oben:** Einsätze des Schützen in einer höheren Wertigkeitsklasse werden je Bogenart gezählt.
+- **Aushelfen nach unten:** Einsätze in einer niedrigeren Wertigkeitsklasse werden als Regelproblem angezeigt.
+- **Höchstzahlen:** Allgemein sind maximal drei Einsätze in höherwertigen Klassen erlaubt. Für einen Schützen aus der B-Klasse gilt der engere Grenzwert von maximal zwei Einsätzen in A-Klasse oder Gauliga.
+- **WK-Abweichung:** Die Summe der Bogenverwendungen wird mit `WK` verglichen. Abweichungen werden als Hinweis angezeigt.
+
+Die Farbkennzeichnung ist:
+
+- Grün/`OK`: keine erkannte Auffälligkeit
+- Gelb: Hinweis, zum Beispiel Reserve- oder WK-Abweichung
+- Rot: Bogenwechsel, zu viele Aushelfen oder Aushelfen in eine niedrigere Klasse
+
+Beispiel für eine Abweichung:
+
+- Willi Wolf hat in der Einzelrangliste `WK = 8`.
+- Die Wettbewerbdetails enthalten ihn in sieben regulären Durchgängen mit `additionalInfo = 21` beziehungsweise `Compound`.
+- Für Durchgang 7 liefert die Einzelergebnisabfrage `reserve = "1"`.
+- Diese Reserve-Teilnahme erscheint in der normalen Paarungsdetailliste nicht als Stammschütze.
+- Die Bogenzählung lautet daher `Compound: 7`, während `WK = 8` lautet.
+- Diese Abweichung ist keine fehlerhafte Bogenangabe, sondern ein Hinweis auf eine Reserve- oder Ersatzteilnahme.
+
+Der API-Key wird nicht abgefragt oder in der Oberfläche eingegeben. Für lokale Konfigurationen kann `config.js` aus `config.example.js` erzeugt werden. Die Datei `config.js` ist in `.gitignore` ausgeschlossen und darf keinen API-Key ins Repository übernehmen.
 
 ## Schülerliga
 
@@ -716,3 +756,61 @@ Die Disziplinmetadaten unterscheiden sich in einem Wert von der Erwachsenen-Boge
 | 2026 | RWK Bogen Schüler 2026 | 106 | Schüler-Liga `98`, Schüler A-Klasse 1 `99` |
 
 Bei älteren Schülergruppen können zusätzliche Klassen vorhanden sein. Die Struktur ist daher maßgeblich: Nicht jede historische Schülergruppe hat dieselbe Anzahl von Klassen.
+
+## Pressebericht für die Saale-Zeitung (`bericht.html`)
+
+Für die Meldung an die Saale-Zeitung gibt es die Seite `bericht.html` (Link „Pressebericht“ in `index.html`). Sie erzeugt den Bericht als Webansicht, als Word-Dokument (`.docx`) und übergibt ihn auf Wunsch an Outlook.
+
+### Aufbau des Berichts
+
+- Ausgewählt werden Jahr und Runde (Durchgang). Standard ist die neueste Runde des neuesten Jahres.
+- Für jede Klasse mit Ergebnissen in dieser Runde entsteht ein Abschnitt in dieser Reihenfolge:
+  `Gau-Liga:`, `A-Klasse:`, `B-Klasse:`, `C-Klasse:`, `D-Klasse:`, `Schüler-Liga:`, `Schüler A1-Klasse:`.
+- Je Klasse werden die drei besten Einzelschützen der Runde aufgeführt:
+  `Einzel: Nachname, Vorname (Bogenart): Ringe (Ort); …`
+- Sortierung: Ringe absteigend, bei Gleichstand Nachname und danach Vorname alphabetisch.
+- Titel und Dateiname: `<Runde>. Rundenwettkampf` bzw. `<Runde>. Rundenwettkampf.docx`.
+- Grundlage sind die abgeschlossenen Wettkämpfe der Runde:
+  - `completedcompetitions/806/<DISZIPLIN_ID>/<GRUPPEN_ID>/<KLASSEN_ID>/null/null/0/false` liefert die Durchgänge mit ihren Paarungen (`combinationId`).
+  - `competitiondetails/806/<COMBINATION_ID>/true` liefert die Einzelschützen mit Ringen, Bogenart (`additionalInfo` → `addInfoArr`) und Mannschaftsnamen.
+- Vereins-Kurzname: erster Treffer aus der Liste `VEREIN_KURZNAMEN` in `bericht-logik.js` (entspricht der bisherigen Excel-Tabelle „Tabelle5“): Elfershausen, Eltingshausen, Geroda, Maßbach, Neuwirtshaus, Nüdlingen, Oberleichtersbach, Poppenlauer, Premich, Reiterswiesen, Stangenroth, Thulba, Wermerichshausen, Zahlbach, Poppenroth.
+- Klassen ohne Ergebnisse in der Runde stehen nicht im Word-Dokument; die Webansicht nennt sie als Hinweis.
+
+Abgleich mit den bisherigen Berichten 2026: Die Runden 3, 6 und 8 sind textgleich. Die übrigen Abweichungen betreffen Fälle, in denen sich die API-Daten später geändert haben (z. B. 1. und 2. Runde Gau-Liga) oder in denen damals Klassen fehlten (4./5. Runde Gau-Liga, 7. Runde Schüler A1-Klasse).
+
+### Webansicht und Word-Datei
+
+- `bericht.html` zeigt den Bericht als Webansicht im Layout des Word-Dokuments.
+- „Word-Datei herunterladen (.docx)“ erzeugt das Dokument direkt im Browser (`bericht-docx.js`). Die Formatvorlagen kommen aus `bericht-vorlage.js` (entnommen aus `8. Rundenwettkampf.docx`), damit Word die gleiche Formatierung zeigt.
+- „Berichtstext kopieren“ kopiert den Text (für E-Mail-Programme oder Textbausteine).
+
+### „In Outlook öffnen“ (lokaler Outlook-Helfer)
+
+Ein Browser kann allein keine E-Mail mit Anhang in Outlook anlegen. Dafür gibt es den lokalen Helfer `outlook-helfer.ps1`:
+
+1. `Outlook-Helfer.cmd` doppelklicken. Der Helfer läuft danach versteckt im Hintergrund und lauscht nur auf `127.0.0.1:17865`.
+2. In `bericht.html` auf „In Outlook öffnen (mit Anhang)“ klicken. Outlook öffnet eine neue E-Mail (Standard-Empfänger `sport@saale-zeitung.de`) mit dem Word-Dokument als Anhang. Empfänger, Betreff und Nachricht sind in der Seite änderbar.
+3. Die E-Mail wird nicht automatisch versendet – bitte in Outlook prüfen und selbst absenden.
+
+Weitere Dateien:
+
+| Datei | Zweck |
+| --- | --- |
+| `Outlook-Helfer.cmd` | startet den Helfer im Hintergrund |
+| `Outlook-Helfer beenden.cmd` | beendet den Helfer |
+| `Outlook-Helfer Autostart.cmd` | richtet den Autostart ein (Verknüpfung im Autostart-Ordner) bzw. entfernt ihn beim erneuten Aufruf wieder |
+
+Voraussetzungen: Windows mit klassischem Outlook (wird über COM angesprochen) und PowerShell. Der Helfer legt die Dokumente unter `%LOCALAPPDATA%\RWK-Bericht\` ab; ältere als 14 Tage werden beim Start entfernt. Ist Outlook nicht geöffnet, startet der Helfer es. Läuft der Helfer nicht, zeigt die Seite einen Hinweis und der Download bleibt verfügbar.
+
+Optionale Einstellungen in `config.js` (siehe `config.example.js`):
+
+| Einstellung | Standard |
+| --- | --- |
+| `RWK_PRESSE_CONFIG.empfaenger` | `sport@saale-zeitung.de` |
+| `RWK_PRESSE_CONFIG.betreff` | `Ergebnisse {runde}. Rundenwettkampf Bogen {jahr}` |
+| `RWK_PRESSE_CONFIG.nachricht` | Begrüßungstext mit `{runde}` und `{jahr}` |
+| `RWK_PRESSE_CONFIG.helferUrl` | `http://127.0.0.1:17865` |
+
+Platzhalter in `betreff` und `nachricht`: `{runde}`, `{jahr}`, `{datum}`, `{titel}`.
+
+Kleine, netzwerkfreie Tests für Logik und Word-Erzeugung: `node tests/bericht-logik.test.cjs`.
